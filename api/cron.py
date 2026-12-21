@@ -1,4 +1,4 @@
-"""Vercel Serverless Function endpoint (/api/cron) triggered daily by Vercel Cron."""
+"""Vercel Python entrypoint (api.cron:handler) serving / and /api/cron."""
 
 import json
 import os
@@ -11,6 +11,8 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 import quiz  # noqa: E402
+
+INDEX_HTML_PATH = os.path.join(ROOT_DIR, "public", "index.html")
 
 
 class handler(BaseHTTPRequestHandler):
@@ -42,8 +44,31 @@ class handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
-        query = parse_qs(parsed.query)
+        path = parsed.path.rstrip("/") or "/"
 
+        if path in ("/", "/index.html"):
+            if os.path.exists(INDEX_HTML_PATH):
+                with open(INDEX_HTML_PATH, "r", encoding="utf-8") as f:
+                    self._send_html(200, f.read())
+            else:
+                self._send_html(
+                    200,
+                    "<html><body><h1>Daily Banking Maths Quiz</h1>"
+                    "<p><a href='/api/cron?preview=1&format=html'>Preview Quiz</a> | "
+                    "<a href='/api/cron'>Send Quiz Email</a></p></body></html>",
+                )
+            return
+
+        if path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
+
+        if path != "/api/cron":
+            self._send_json(404, {"ok": False, "error": f"Not found: {path}"})
+            return
+
+        query = parse_qs(parsed.query)
         if not self._is_authorized(query):
             self._send_json(
                 401,
