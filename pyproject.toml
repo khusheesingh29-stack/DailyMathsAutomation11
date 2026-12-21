@@ -1,0 +1,11 @@
+[project]
+name = "daily-banking-maths-quiz"
+version = "1.0.0"
+description = "Daily Banking Maths Quiz powered by Gemini and Vercel Cron"
+requires-python = ">=3.12"
+dependencies = [
+    "markdown>=3.5",
+]
+
+[tool.vercel]
+entrypoint = "api.cron:handler"
