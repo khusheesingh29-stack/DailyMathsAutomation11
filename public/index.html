@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Banking Maths Quiz</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      max-width: 820px;
+      margin: 36px auto;
+      padding: 0 20px;
+      color: #111827;
+      background: #f9fafb;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+    }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    p { color: #4b5563; line-height: 1.5; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 16px;
+    }
+    input {
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      min-width: 240px;
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: #2563eb; color: #ffffff; }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .status {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      display: none;
+      white-space: pre-wrap;
+      font-size: 0.93rem;
+    }
+    .status.ok { display: block; background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; }
+    .status.err { display: block; background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
+    .status.info { display: block; background: #eff6ff; border: 1px solid #93c5fd; color: #1e40af; }
+    #preview { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Daily Banking Maths Quiz (Vercel)</h1>
+    <p>
+      Scheduled automatically every day at <strong>7:00 AM IST</strong> (<code>30 1 * * *</code> UTC) via Vercel Cron
+      at <code>/api/cron</code>. Use the buttons below to test email delivery or preview today's quiz anytime.
+    </p>
+    <div class="controls">
+      <input id="secret" type="password" placeholder="CRON_SECRET (leave blank if not set)" />
+      <button id="sendBtn" class="primary" onclick="triggerQuiz(false)">Send Today's Quiz Email</button>
+      <button id="previewBtn" class="secondary" onclick="triggerQuiz(true)">Preview Quiz (No Email)</button>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <div id="preview" class="card"></div>
+
+  <script>
+    async function triggerQuiz(previewOnly) {
+      const statusEl = document.getElementById("status");
+      const previewEl = document.getElementById("preview");
+      const sendBtn = document.getElementById("sendBtn");
+      const previewBtn = document.getElementById("previewBtn");
+      const secret = document.getElementById("secret").value.trim();
+
+      sendBtn.disabled = true;
+      previewBtn.disabled = true;
+      previewEl.style.display = "none";
+      statusEl.className = "status info";
+      statusEl.textContent = previewOnly
+        ? "Generating today's 10 banking maths questions with Gemini (~10-20s)..."
+        : "Generating quiz with Gemini and sending email (~15-25s)...";
+
+      const params = new URLSearchParams();
+      if (previewOnly) params.set("preview", "1");
+      if (secret) params.set("secret", secret);
+      const url = "/api/cron" + (params.toString() ? "?" + params.toString() : "");
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          statusEl.className = "status err";
+          statusEl.textContent = "Error: " + (data.error || ("HTTP " + res.status));
+          return;
+        }
+        statusEl.className = "status ok";
+        statusEl.textContent = previewOnly
+          ? `Generated "${data.subject}" (Day ${data.day}, ${data.level}) using ${data.model}.`
+          : `Sent "${data.subject}" to ${data.emailed_to} via ${data.delivery} (model: ${data.model})!`;
+        if (data.quiz_html) {
+          previewEl.innerHTML = data.quiz_html;
+          previewEl.style.display = "block";
+        }
+      } catch (err) {
+        statusEl.className = "status err";
+        statusEl.textContent = "Request failed: " + err.message;
+      } finally {
+        sendBtn.disabled = false;
+        previewBtn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
